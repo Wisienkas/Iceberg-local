@@ -1,0 +1,37 @@
+version: "3"
+
+vars:
+  CONTAINER_CLI: '{{.CONTAINER_CLI | default "podman"}}'
+  COMPOSE_CMD: "{{.CONTAINER_CLI}} compose"
+
+tasks:
+
+  setup:
+    desc: "Pull all images and build local hadoop image"
+    cmds:
+      - "{{.CONTAINER_CLI}} pull --platform linux/amd64 docker.io/apache/hadoop:3"
+      - "{{.CONTAINER_CLI}} pull docker.io/apache/spark:3.5.1"
+      - "{{.CONTAINER_CLI}} pull ghcr.io/projectnessie/nessie:0.107.2"
+      - "{{.CONTAINER_CLI}} build --platform linux/amd64 -t iceberg-smoketest-hadoop:local ./hadoop-config"
+
+  start:
+    desc: "Start all services in the background"
+    cmds:
+      - "{{.COMPOSE_CMD}} up -d --no-build"
+
+  stop:
+    desc: "Stop all services (preserve volumes)"
+    cmds:
+      - "{{.COMPOSE_CMD}} stop"
+
+  remove:
+    desc: "Stop and remove containers and volumes"
+    cmds:
+      - "{{.COMPOSE_CMD}} down -v"
+
+  test:
+    desc: "Run the Iceberg smoketest inside the Spark container"
+    cmds:
+      - >
+        {{.COMPOSE_CMD}} exec spark
+        /opt/spark/bin/spark-submit /opt/smoketest.py
